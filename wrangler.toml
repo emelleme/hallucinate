@@ -1,7 +1,15 @@
 name = "hallucinate"
 pages_build_output_dir = "dist"
-compatibility_date = "2026-01-29"
+compatibility_date = "2026-12-11"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
 BACKEND_URL = "https://hallucinate.alta.live"
+HEARTBADGE_RP_ID = "hallucinate"
+HEARTBADGE_API_BASE = "https://heartbadge.com"
+
+[[d1_databases]]
+binding = "PASSKEY_DB"
+database_name = "hallucinate-passkeys"
+database_id = "08c65456-a3e2-4055-ae62-7940664786f3"
+migrations_dir = "migrations"

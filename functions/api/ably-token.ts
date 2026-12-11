@@ -1,61 +1,63 @@
 import * as Ably from 'ably'
+import {
+  isHeartbadgeConfigured,
+  readVerifiedHeartbadgeSession,
+  type HeartbadgeEnv,
+} from '../_lib/heartbadge.ts'
+import { roomCount } from '../../src/protocol.ts'
 
-interface Env {
+interface Env extends HeartbadgeEnv {
   ABLY_API_KEY?: string
-  BACKEND_URL?: string
-  HALLUCINATE_INTERNAL_TOKEN?: string
+}
+
+const loftSlugPattern = /^[A-Za-z0-9_-]+$/
+
+function jsonNoStore(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+    },
+  })
 }
 
 export const onRequest = async (context: { env: Env; request: Request }): Promise<Response> => {
   const apiKey = context.env.ABLY_API_KEY
-  const backend = context.env.BACKEND_URL
-  const internalToken = context.env.HALLUCINATE_INTERNAL_TOKEN
-  if (!apiKey || !backend || !internalToken) {
-    return new Response(JSON.stringify({ error: 'realtime unavailable' }), {
-      status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-    })
+  if (!apiKey) {
+    return jsonNoStore({ error: 'realtime unavailable' }, 503)
   }
-  let backendUrl: URL
-  try {
-    backendUrl = new URL(backend)
-  } catch {
-    return new Response(JSON.stringify({ error: 'realtime unavailable' }), { status: 503 })
+
+  let clientId: string
+  if (isHeartbadgeConfigured(context.env)) {
+    const session = await readVerifiedHeartbadgeSession(context.request, context.env)
+    if (!session?.memberRef) {
+      return jsonNoStore({ error: 'membership proof required' }, 401)
+    }
+    clientId = `hb_${session.memberRef}`
+  } else {
+    clientId = `guest_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`
   }
-  if (backendUrl.protocol !== 'https:') {
-    return new Response(JSON.stringify({ error: 'realtime unavailable' }), { status: 503 })
-  }
+
   const incoming = new URL(context.request.url)
-  const space = incoming.searchParams.get('space') || 'default'
-  const target = new URL('/api/proof-pulse/realtime', backendUrl)
-  target.searchParams.set('space', space)
-  const headers = new Headers({ authorization: 'Bearer ' + internalToken, accept: 'application/json' })
-  const cookie = context.request.headers.get('cookie')
-  if (cookie) headers.set('cookie', cookie)
-  headers.set('origin', incoming.origin)
+  const space = (incoming.searchParams.get('space') || 'default').trim() || 'default'
+  if (space !== 'default' && !loftSlugPattern.test(space)) {
+    return jsonNoStore({ error: 'invalid_space' }, 400)
+  }
+
+  const channels = Array.from({ length: roomCount }, (_, index) => `${space}:room:${index}`)
+  const capability = Object.fromEntries(channels.map(channel => [channel, ['publish', 'subscribe', 'presence']]))
+
   try {
-    const proof = await fetch(target, { headers, redirect: 'manual' })
-    if (!proof.ok) {
-      return new Response(JSON.stringify({ error: 'membership required' }), {
-        status: proof.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-      })
-    }
-    const data = await proof.json() as { clientId?: string; channels?: string[] }
-    if (!data.clientId || !Array.isArray(data.channels) || data.channels.length < 1 || data.channels.length > 32) {
-      return new Response(JSON.stringify({ error: 'realtime unavailable' }), { status: 503 })
-    }
-    const capability = Object.fromEntries(data.channels.map(channel => [channel, ['publish', 'subscribe', 'presence']]))
     const client = new Ably.Rest({ key: apiKey })
     const tokenRequest = await client.auth.createTokenRequest({
-      clientId: data.clientId,
+      clientId,
       capability: JSON.stringify(capability),
       ttl: 600000,
     })
-    return new Response(JSON.stringify(tokenRequest), {
-      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-    })
-  } catch {
-    return new Response(JSON.stringify({ error: 'realtime unavailable' }), {
-      status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-    })
+    return jsonNoStore(tokenRequest)
+  } catch (error) {
+    console.error('[api.ably-token]', error)
+    return jsonNoStore({ error: 'realtime unavailable' }, 503)
   }
 }

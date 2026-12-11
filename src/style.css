@@ -2349,3 +2349,452 @@ body[data-intro-visible="true"] #position-hud {
   background: rgb(0 220 255 / 0.1);
   box-shadow: 0 0 16px rgb(0 220 255 / 0.4);
 }
+
+#intro-heartbadge-btn[data-connected="true"] {
+  border-color: rgb(0 255 130 / 0.65);
+  color: rgb(0 255 130);
+  text-shadow: 0 0 6px rgb(0 255 130 / 0.45);
+  box-shadow: 0 0 14px rgb(0 255 130 / 0.22);
+}
+
+#intro-heartbadge-btn[data-offline="true"] {
+  border-color: rgb(255 180 60 / 0.55);
+  color: rgb(255 200 90);
+}
+
+#hb-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.8);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+#hb-modal[hidden] {
+  display: none;
+}
+
+#hb-modal-card {
+  width: min(500px, 94dvw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgb(0 220 255 / 0.45);
+  border-radius: 12px;
+  background: rgb(10 11 16 / 0.96);
+  color: rgb(245 247 252);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 0.7), 0 0 28px rgb(0 220 255 / 0.18);
+  font: 600 13px/1.4 "Iansui", ui-sans-serif, system-ui, sans-serif;
+  box-sizing: border-box;
+}
+
+.hb-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hb-eyebrow {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: rgb(0 220 255);
+}
+
+#hb-gate-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: rgb(255 255 255);
+}
+
+#hb-close-btn {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(255 255 255);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+#hb-alert {
+  padding: 10px 12px;
+  border: 1px solid rgb(255 70 100 / 0.5);
+  border-radius: 8px;
+  background: rgb(140 16 40 / 0.3);
+  color: rgb(255 180 190);
+  font-size: 12px;
+}
+
+#hb-notice {
+  padding: 10px 12px;
+  border: 1px solid rgb(0 255 140 / 0.45);
+  border-radius: 8px;
+  background: rgb(0 120 70 / 0.25);
+  color: rgb(175 255 215);
+  font-size: 12px;
+}
+
+.hb-view {
+  display: grid;
+  gap: 12px;
+}
+
+.hb-view[hidden],
+#hb-alert[hidden],
+#hb-notice[hidden],
+#hb-passkey-login-block[hidden],
+#hb-oidc-block[hidden],
+#hb-code-block[hidden],
+.hb-pane[hidden],
+#hb-approve-link[hidden],
+#hb-passkey-manage-block[hidden] {
+  display: none;
+}
+
+.hb-lead {
+  margin: 0;
+  font-size: 13px;
+  color: rgb(210 218 232);
+}
+
+.hb-primary-btn,
+.hb-secondary-btn,
+.hb-secondary-link,
+.hb-ghost-btn,
+.hb-danger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font: 800 12px/1 "Iansui", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.hb-primary-btn {
+  width: 100%;
+  border: 1px solid rgb(0 230 255 / 0.7);
+  background: linear-gradient(135deg, rgb(0 215 245), rgb(0 160 220));
+  color: rgb(5 12 20);
+}
+
+.hb-secondary-btn,
+.hb-secondary-link {
+  border: 1px solid rgb(0 220 255 / 0.45);
+  background: rgb(0 220 255 / 0.14);
+  color: rgb(140 245 255);
+}
+
+.hb-secondary-link {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.hb-ghost-btn {
+  border: 1px solid rgb(255 255 255 / 0.2);
+  background: rgb(255 255 255 / 0.05);
+  color: rgb(235 240 250);
+}
+
+.hb-danger-btn {
+  border: 1px solid rgb(255 80 100 / 0.45);
+  background: rgb(255 50 80 / 0.12);
+  color: rgb(255 170 182);
+}
+
+.hb-tag {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.22);
+  font-size: 10px;
+}
+
+.hb-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 2px;
+  color: rgb(150 162 185);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.hb-divider::before,
+.hb-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.hb-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.hb-tab {
+  min-height: 34px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.04);
+  color: rgb(190 200 218);
+  font: 800 11px/1 "Iansui", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.hb-tab.active {
+  border-color: rgb(0 220 255 / 0.7);
+  background: rgb(0 220 255 / 0.14);
+  color: rgb(0 235 255);
+}
+
+.hb-pane {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.hb-pair-layout {
+  display: grid;
+  grid-template-columns: 144px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+@media (max-width: 520px) {
+  .hb-pair-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+}
+
+#hb-qr-box {
+  width: 144px;
+  height: 144px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgb(255 255 255);
+  display: grid;
+  place-items: center;
+}
+
+#hb-qr-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hb-qr-loading {
+  font-size: 11px;
+  font-weight: 800;
+  color: rgb(20 24 32);
+  letter-spacing: 0.08em;
+}
+
+.hb-pair-details {
+  display: grid;
+  gap: 8px;
+}
+
+.hb-code-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: rgb(140 155 180);
+}
+
+#hb-pair-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: rgb(0 235 255);
+}
+
+#hb-pair-timer {
+  font-size: 11px;
+  color: rgb(185 198 220);
+}
+
+.hb-pair-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hb-hint {
+  display: block;
+  font-size: 11px;
+  color: rgb(150 162 185);
+}
+
+.hb-input-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+#hb-code-input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.24);
+  border-radius: 7px;
+  background: rgb(0 0 0 / 0.65);
+  color: rgb(255 255 255);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  box-sizing: border-box;
+}
+
+#hb-redeem-btn {
+  width: auto;
+}
+
+.hb-gate-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: rgb(160 172 195);
+}
+
+.hb-gate-foot a {
+  color: rgb(0 220 255);
+}
+
+.hb-enroll-card,
+.hb-member-card,
+.hb-passkey-manage {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.hb-enroll-badge {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: rgb(0 220 255);
+}
+
+.hb-enroll-card h3 {
+  margin: 0;
+  font-size: 16px;
+  color: rgb(255 255 255);
+}
+
+.hb-enroll-actions,
+.hb-connected-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.hb-member-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#hb-member-id {
+  font-size: 18px;
+  font-weight: 900;
+  color: rgb(255 255 255);
+}
+
+.hb-tier-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgb(0 220 255 / 0.45);
+  background: rgb(0 220 255 / 0.14);
+  color: rgb(150 245 255);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.hb-tier-pill.founder {
+  border-color: rgb(255 210 90 / 0.6);
+  background: rgb(255 190 40 / 0.18);
+  color: rgb(255 225 130);
+}
+
+.hb-member-meta {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hb-member-meta small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: rgb(140 155 180);
+}
+
+.hb-member-meta b {
+  font-size: 12px;
+  color: rgb(255 255 255);
+}
+
+.hb-manage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hb-passkey-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.hb-passkey-row strong {
+  display: block;
+  font-size: 12px;
+  color: rgb(255 255 255);
+}
+
+.hb-passkey-row small {
+  display: block;
+  font-size: 10px;
+  color: rgb(155 168 190);
+}

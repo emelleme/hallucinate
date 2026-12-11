@@ -16,7 +16,7 @@ export const onRequest = async (context: PagesContext): Promise<Response> => {
     path.startsWith('/graffiti/') ||
     path === '/photos' ||
     path.startsWith('/photos/')
-  ) && path !== '/api/ably-token'
+  ) && path !== '/api/ably-token' && !path.startsWith('/api/heartbadge/')
 
   if (isWs || isBackendPath) {
     const backendUrl = context.env.BACKEND_URL || ''

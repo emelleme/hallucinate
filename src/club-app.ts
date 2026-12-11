@@ -41,7 +41,8 @@ import { bindKeyboardInput, setInputLayout } from './input.ts'
 import { addLoftLightGeometry, addLoftRoom, addLoftSmoke, loftSpawn } from './loft-scene.ts'
 import { lengthSq, mix } from './math.ts'
 import { createMultiplayer, updateRemotePlayers } from './multiplayer.ts'
-import { checkPartyProofSession, startPartyProof } from './proof-pulse-auth.ts'
+import { HeartBadgeClient, type HeartbadgeSnapshot } from './heartbadge-client.ts'
+import { createHeartbadgeModal } from './heartbadge-modal.ts'
 import { createPlayers, takeNpcSeat, updatePlayers } from './player-system.ts'
 import type { ProjectedPoint, Viewport, WallProjector } from './projection.ts'
 import { createWallProjector, projectWallPointInto, projectWallPointWithMinDepthInto } from './projection.ts'
@@ -1943,21 +1944,36 @@ function setIntroEffectPointer(event: PointerEvent) {
     (event.clientY - bounds.top) / bounds.height)
 }
 
-let partyProofEnabled = true
-let partyProofAuthenticated = false
-let partyProofWasAuthenticated = false
-let partyProofRefreshTimer: ReturnType<typeof setInterval> | undefined
-let partyProofExpiryTimer: ReturnType<typeof setTimeout> | undefined
-let partyProofClickBound = false
+const hbClient = new HeartBadgeClient()
+const hbModal = createHeartbadgeModal(hbClient, {
+  onEnterRequested: () => {
+    if (!introHidden && introReadyToEnter()) {
+      startIntro()
+    }
+  },
+})
+let hbInitDone = false
+let hbWasConnected = false
+let hbAuthorizingEntry = false
+
+function canUsePartySession(): boolean {
+  if (!hbInitDone) return false
+  return !hbClient.isGateEnabled() || hbClient.connected
+}
 
 function startIntro() {
-  if (introHidden) {
+  if (introHidden || hbAuthorizingEntry) {
     return
   }
 
-  if (partyProofEnabled && !partyProofAuthenticated) {
-    introHeartbadgeBtn.focus()
-    introHeartbadgeBtn.title = 'Prove your HeartBadge membership before entering the party.'
+  if (!hbInitDone) {
+    hbModal.open(true)
+    return
+  }
+
+  if (hbClient.isGateEnabled() && !hbClient.connected) {
+    introHeartbadgeBtn.title = 'Connect your HeartBadge before entering Hallucinate.'
+    hbModal.open(true)
     return
   }
 
@@ -1977,6 +1993,19 @@ function startIntro() {
   }
   introStart.dataset.playing = 'true'
   enterIntro()
+
+  if (hbClient.isGateEnabled()) {
+    hbAuthorizingEntry = true
+    void hbClient.authorizeEntryStart()
+      .then(result => {
+        if (!result.allowed) {
+          location.reload()
+        }
+      })
+      .finally(() => {
+        hbAuthorizingEntry = false
+      })
+  }
 }
 
 function introReadyToEnter() {
@@ -2013,79 +2042,85 @@ introNicknameInput.addEventListener('change', () => syncNickname(introNicknameIn
 introNicknameInput.addEventListener('input', syncChatFormColor)
 introInstagramInput.addEventListener('change', () => syncInstagram(introInstagramInput.value))
 
-async function refreshPartyProofSession() {
-  const session = await checkPartyProofSession()
-  if (session.unavailable) {
-    introHeartbadgeBtn.textContent = 'Membership verification unavailable'
-    introHeartbadgeBtn.disabled = true
-    introHeartbadgeBtn.setAttribute('aria-label', 'Membership verification unavailable')
-    introHeartbadgeBtn.title = 'The party could not check your HeartBadge session. Please retry shortly.'
-    return
+function syncHeartbadgeUi(snapshot: HeartbadgeSnapshot) {
+  hbModal.render(snapshot)
+
+  if (snapshot.offlineMode) {
+    introHeartbadgeBtn.textContent = 'HeartBadge offline · Retry'
+    introHeartbadgeBtn.disabled = false
+    introHeartbadgeBtn.dataset.connected = 'false'
+    introHeartbadgeBtn.dataset.offline = 'true'
+    introHeartbadgeBtn.setAttribute('aria-label', 'Retry HeartBadge connection')
+    introHeartbadgeBtn.title = snapshot.lastError || 'Tap to retry HeartBadge verification.'
+  } else if (snapshot.connected && snapshot.session) {
+    const label = snapshot.session.founder
+      ? `★ ${snapshot.session.displayId || 'Founder'}`
+      : (snapshot.session.displayId || 'HeartBadge Verified')
+    introHeartbadgeBtn.textContent = label
+    introHeartbadgeBtn.disabled = false
+    introHeartbadgeBtn.dataset.connected = 'true'
+    introHeartbadgeBtn.dataset.offline = 'false'
+    introHeartbadgeBtn.setAttribute('aria-label', 'Manage HeartBadge and passkeys')
+    introHeartbadgeBtn.title = 'View HeartBadge status or manage passkeys'
+
+    if (!introNicknameInput.value.trim() && snapshot.session.displayId) {
+      introNicknameInput.value = snapshot.session.displayId
+      syncNickname(introNicknameInput.value)
+    }
+  } else {
+    introHeartbadgeBtn.textContent = 'Connect HeartBadge'
+    introHeartbadgeBtn.disabled = false
+    introHeartbadgeBtn.dataset.connected = 'false'
+    introHeartbadgeBtn.dataset.offline = 'false'
+    introHeartbadgeBtn.setAttribute('aria-label', 'Connect HeartBadge or sign in with passkey')
+    introHeartbadgeBtn.removeAttribute('title')
   }
 
-  const wasAuthenticated = partyProofAuthenticated
-  partyProofEnabled = session.enabled !== false
-  partyProofAuthenticated = partyProofEnabled && session.authenticated
-  if (partyProofAuthenticated) {
-    partyProofWasAuthenticated = true
-    if (partyProofExpiryTimer) clearTimeout(partyProofExpiryTimer)
-    if (typeof session.expiresAt === 'number' && Number.isFinite(session.expiresAt)) {
-      partyProofExpiryTimer = setTimeout(
-        () => location.reload(),
-        Math.max(0, session.expiresAt - Date.now()) + 100,
-      )
+  if (snapshot.connected && !hbWasConnected) {
+    hbWasConnected = true
+    multiplayer?.connect()
+    if (snapshot.passkeyFlow) {
+      hbModal.open(false)
+    } else if (hbModal.isOpen()) {
+      hbModal.close()
     }
-    multiplayer?.connect()
-  } else if (!partyProofEnabled) {
-    if (partyProofExpiryTimer) clearTimeout(partyProofExpiryTimer)
-    multiplayer?.connect()
-  } else if (partyProofWasAuthenticated && wasAuthenticated) {
-    if (partyProofExpiryTimer) clearTimeout(partyProofExpiryTimer)
-    // A reload closes realtime transports; the next page remains disconnected
-    // because its session check will fail closed.
-    location.reload()
-    return
-  }
-  if (!partyProofEnabled) {
-    introHeartbadgeBtn.textContent = 'Membership verification unavailable'
-    introHeartbadgeBtn.disabled = true
-    introHeartbadgeBtn.setAttribute('aria-label', 'Membership verification unavailable')
-    return
-  }
-  if (partyProofAuthenticated) {
-    introHeartbadgeBtn.textContent = 'Membership verified'
-    introHeartbadgeBtn.disabled = true
-    introHeartbadgeBtn.setAttribute('aria-label', 'HeartBadge membership verified')
-    introHeartbadgeBtn.removeAttribute('title')
-    return
-  }
-  introHeartbadgeBtn.textContent = 'Prove membership'
-  introHeartbadgeBtn.disabled = false
-  introHeartbadgeBtn.setAttribute('aria-label', 'Prove HeartBadge membership')
-  if (!partyProofClickBound) {
-    partyProofClickBound = true
-    introHeartbadgeBtn.addEventListener('click', async () => {
-      introHeartbadgeBtn.disabled = true
-      introHeartbadgeBtn.textContent = 'Connecting to HeartBadge…'
-      try {
-        const result = await startPartyProof()
-        location.assign(result.approvalUrl)
-      } catch (error) {
-        introHeartbadgeBtn.disabled = false
-        introHeartbadgeBtn.textContent = 'Prove membership'
-        const message = error instanceof Error ? error.message : 'Could not start membership proof.'
-        introHeartbadgeBtn.title = message
+  } else if (!snapshot.connected && hbWasConnected) {
+    hbWasConnected = false
+    if (hbClient.isGateEnabled()) {
+      if (introHidden) {
+        location.reload()
+        return
       }
-    })
+      hbModal.open(true)
+    }
+  } else if (snapshot.passkeyFlow && snapshot.connected) {
+    hbModal.open(false)
   }
 }
 
-async function initPartyProofSession() {
-  await refreshPartyProofSession()
-  if (partyProofRefreshTimer) clearInterval(partyProofRefreshTimer)
-  partyProofRefreshTimer = setInterval(() => { void refreshPartyProofSession() }, 30_000)
+hbClient.onChange = syncHeartbadgeUi
+
+introHeartbadgeBtn.addEventListener('click', () => {
+  if (hbClient.offlineMode) {
+    void hbClient.refreshStatus()
+  }
+  hbModal.open(!hbClient.connected)
+})
+
+async function initHeartbadgeGate() {
+  const snapshot = await hbClient.init()
+  hbInitDone = true
+  syncHeartbadgeUi(snapshot)
+  if (!hbClient.isGateEnabled() || snapshot.connected) {
+    multiplayer?.connect()
+  }
+  if (snapshot.passkeyFlow || (!snapshot.connected && snapshot.lastError)) {
+    hbModal.open(false)
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void refreshPartyProofSession()
+    if (document.visibilityState === 'visible') {
+      void hbClient.refreshStatus()
+    }
   })
 }
 
@@ -2670,7 +2705,7 @@ function connectMultiplayer(spaceSlug?: string) {
   hasMultiplayer = true
   resetServerState()
   multiplayer = createMultiplayer({
-    canConnect: () => !partyProofEnabled || partyProofAuthenticated,
+    canConnect: canUsePartySession,
     localPosition: characterPosition,
     localTurn: () => localCharacter.turn,
     localMoveAngle,
@@ -2869,7 +2904,7 @@ function connectMultiplayer(spaceSlug?: string) {
 }
 
 connectMultiplayer()
-void initPartyProofSession()
+void initHeartbadgeGate()
 
 type LoftRoomPayload = {
   claimed: boolean

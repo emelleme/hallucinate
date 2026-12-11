@@ -214,7 +214,7 @@ function createDomElements() {
 
   introHeartbadgeBtn.id = 'intro-heartbadge-btn'
   introHeartbadgeBtn.type = 'button'
-  introHeartbadgeBtn.textContent = 'Prove membership'
+  introHeartbadgeBtn.textContent = 'Connect HeartBadge'
 
   introPanel.append(
     introTrack,
