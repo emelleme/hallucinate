@@ -252,11 +252,11 @@ export const tentDjSpeakers: Bounds[] = [
 export const tentPole: CircleBounds = { x: tent.x, z: tent.z, radius: 0.13 }
 export const tentCenterBench = { x: tent.x, z: tent.z, innerRadius: 0.34, outerRadius: 0.9 }
 export const videoTracks: Record<VideoZone, string> = {
-  inside: '0oB97YhEukw',
-  loft: '0oB97YhEukw',
-  outside: 'rO6gtwvM764', // 'CU0wjRIL1AQ', // 'IIbcGjZy6OM', //  'AJ7lbqyLbX8', // 'HIn1BxT38mE', // '0oB97YhEukw', // 'mqz9HpVNSAQ', // '5lthiQoQiRA', // 'ZEaqqk8V1bY', // 'CU0wjRIL1AQ', // '5aqWdYBG_js', //  'mqz9HpVNSAQ', // 'JviNPyhY6U4', // 'DK5XBwLiWZY', // 'IIbcGjZy6OM', // '5lthiQoQiRA', 'CsGauHXioos', // 'HIn1BxT38mE', // , //
-  tent: 'fz6nN5AtcYk',
-  upstairs: '0oB97YhEukw',
+  inside: '2qZ3I24NuLM',
+  loft: 'xHISMYRyTs0',
+  outside: 'xHISMYRyTs0',
+  tent: '7x7j0n3GsEg',
+  upstairs: 'xHISMYRyTs0',
 }
 export const videoStartTimes: Record<VideoZone, number> = {
   inside: 0,
@@ -265,12 +265,7 @@ export const videoStartTimes: Record<VideoZone, number> = {
   tent: 0,
   upstairs: 0,
 }
-export const videoPlaylists: Partial<Record<VideoZone, string>> = {
-  inside: 'PLdfk8NH4EncB_75qaHdSR96vP8L7Lowpv',
-  outside: 'PLdfk8NH4EncB_75qaHdSR96vP8L7Lowpv',
-  tent: 'PLue4XlmLp3HJwLqVNq9qBC1z5slCHuPSJ',
-  upstairs: 'PLdfk8NH4EncB_75qaHdSR96vP8L7Lowpv',
-}
+export const videoPlaylists: Partial<Record<VideoZone, string>> = {}
 export const backDoor = { x: -4.75, z: 4, width: 1.45, height: 2.55 }
 export const roomBounds = { left: -7, right: 7, back: -24, front: 4 }
 export const outsideRooftop: Bounds & { height: number } = {

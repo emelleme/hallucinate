@@ -77,7 +77,8 @@ import {
 } from './src/protocol.ts'
 import { defaultDuckPosition, defaultDuckTurn, onDuckPlatform, validateDuckPosition } from './src/duck-position.ts'
 import type { DuckPose } from './src/duck-position.ts'
-import { outsideBounds, outsideRooftop, outsideTreeStart, roomBounds, upstairsWallHeight, videoPlaylists } from './src/scene-data.ts'
+import { outsideBounds, outsideRooftop, outsideTreeStart, roomBounds, upstairsWallHeight, videoPlaylists,
+  videoTracks } from './src/scene-data.ts'
 import { resolveDuckPosition, roomAt, seatAt } from './src/scene.ts'
 import type { GraffitiSplat, Vec3, VideoZone } from './src/types.ts'
 
@@ -208,7 +209,7 @@ const analyticsAssets = new Map([
 const chatHistoryMax = 100
 const chatStorageKey = 'chat'
 const graffitiPacketSplats = 4000
-const defaultLoftVideoId = '0oB97YhEukw'
+const defaultLoftVideoId = 'xHISMYRyTs0'
 const loftRentMs = 30 * dayMs
 const loftSlugPattern = /^[A-Za-z0-9_-]+$/
 const mainSpaceKey = 'main'
@@ -2723,17 +2724,7 @@ function syncLoftMusic(space: SpaceState, room: LoftRoom) {
   space.musicKind = room.musicKind
   space.musicSource = room.musicSource
   if (room.musicKind === 'video') {
-    const order = space.videoPlaylistOrders.find(entry => entry.zone === 'loft')
-    let reset = false
-
-    if (order?.sourceIds[0] !== room.musicSource || order.sourceIds[1] !== 'video') {
-      setVideoPlaylistOrder(space, 'loft', [room.musicSource], room.musicSource, 'video')
-      space.videoQueues = space.videoQueues.filter(entry => entry.zone !== 'loft')
-      reset = true
-    }
-    const queue = videoQueue(space, 'loft')
-
-    if (reset || !queue || queue.currentId !== room.musicSource || queue.duration <= 0) {
+    if (syncSingleVideoZone(space, 'loft', room.musicSource)) {
       ensureVideoQueueFromPlaylist(space, 'loft', Date.now())
         .then(async changed => {
           if (changed) {
@@ -3029,9 +3020,25 @@ async function fetchYouTubeVideoMetadata(id: string): Promise<YouTubeVideoMetada
   return { duration, title }
 }
 
+/**
+ * Aligns a single-track zone order and drops any stale playlist queue before re-preparing metadata.
+ */
+function syncSingleVideoZone(space: SpaceState, zone: VideoZone, id: string) {
+  const order = space.videoPlaylistOrders.find(entry => entry.zone === zone)
+  const stale = order?.sourceIds[0] !== id || order.sourceIds[1] !== 'video'
+
+  if (stale) {
+    setVideoPlaylistOrder(space, zone, [id], id, 'video')
+    space.videoQueues = space.videoQueues.filter(entry => entry.zone !== zone)
+  }
+
+  const queue = videoQueue(space, zone)
+
+  return stale || !queue || queue.currentId !== id || queue.duration <= 0
+}
+
 async function syncVideoPlaylistsFromSources(space: SpaceState, now: number) {
   const results = await Promise.all(spacePlaylistZones(space)
-    .filter(zone => spacePlaylistSource(space, zone))
     .map(zone => syncVideoPlaylistFromSource(space, zone, now)))
 
   if (results.some(Boolean)) {
@@ -3044,7 +3051,17 @@ async function syncVideoPlaylistFromSource(space: SpaceState, zone: VideoZone, n
   const source = spacePlaylistSource(space, zone)
 
   if (!source) {
-    return false
+    if (space.kind !== 'main' || !syncSingleVideoZone(space, zone, videoTracks[zone])) {
+      return false
+    }
+
+    try {
+      await ensureVideoQueueFromPlaylist(space, zone, now)
+    }
+    catch (error) {
+      console.error(JSON.stringify({ service: 'hallucinate', event: 'video_queue_initialization_failed', zone, error: String(error) }))
+    }
+    return true
   }
 
   const current = space.videoPlaylistOrders.find(entry => entry.zone === zone)
@@ -3275,14 +3292,14 @@ function walkJson(value: unknown, visit: (value: Record<string, unknown>) => voi
 function requestMissingVideoPlaylist(space: SpaceState, zone: VideoZone) {
   const source = spacePlaylistSource(space, zone)
 
-  if (!source) {
+  if (!source && space.kind !== 'main') {
     return
   }
 
   const current = space.videoPlaylistOrders.find(entry => entry.zone === zone)
   const now = Date.now()
 
-  if (current?.sourceIds[0] === source && current.ids.length >= 2) {
+  if (source && current?.sourceIds[0] === source && current.ids.length >= 2) {
     ensureVideoQueueFromPlaylist(space, zone, now)
       .then(async changed => {
         if (changed) {
@@ -3309,7 +3326,9 @@ function requestMissingVideoPlaylist(space: SpaceState, zone: VideoZone) {
     })
     .catch((e: unknown) => {
       console.error(e)
-      requestClientVideoPlaylist(space, zone)
+      if (source) {
+        requestClientVideoPlaylist(space, zone)
+      }
     })
 }
 

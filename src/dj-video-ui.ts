@@ -58,7 +58,7 @@ export function createDjVideoUi(
   const discoveringPlaylists: Partial<Record<VideoZone, boolean>> = {}
   const reportedPlaylists: Partial<Record<VideoZone, string>> = {}
   let zone: VideoZone = currentZone()
-  let playUnlocked = false
+  let audioUnlocked = false
   let serverTimeOffset = 0
   let scheduleTimer: ReturnType<typeof setTimeout> | undefined
   const parkedDjVideoSizePx = `${parkedDjVideoSize}px`
@@ -119,7 +119,7 @@ export function createDjVideoUi(
       return zone
     },
     setZoneFromPosition() {
-      zone = currentZone()
+      activateZone(currentZone())
     },
     applySync(packet: VideoSyncPacket) {
       serverTimeOffset = packet.serverTime - performance.now()
@@ -162,22 +162,26 @@ export function createDjVideoUi(
         for (const area of videoZones()) {
           players[area] = new youtube.YT!.Player(mounts[area], {
             playerVars: {
-              autoplay: 0,
+              autoplay: area === zone ? 1 : 0,
               controls: 1,
               playsinline: 1,
               enablejsapi: 1,
+              mute: 1,
               origin: location.origin,
             },
             events: {
               onReady() {
+                const player = players[area]!
+
                 ready[area] = true
-                players[area]!.setLoop(false)
+                player.setLoop(false)
+                syncPlayerAudio(player)
 
                 if (states[area]) {
                   loadScheduledTrack(area)
                 }
                 else {
-                  cueFallbackTrack(area)
+                  syncFallbackTrack(area)
                   requestPlaylist(area)
                 }
               },
@@ -190,6 +194,9 @@ export function createDjVideoUi(
                 if (event.data === endedState) {
                   if (states[area]) {
                     loadScheduledTrack(area)
+                  }
+                  else {
+                    playFallbackTrack(area)
                   }
                   pauseOtherVideos(area, players, ready)
                   return
@@ -217,19 +224,7 @@ export function createDjVideoUi(
     update(camera: Camera, projector: WallProjector) {
       const nextZone: VideoZone = currentZone()
 
-      if (nextZone !== zone) {
-        if (ready[zone]) {
-          players[zone]!.pauseVideo()
-        }
-
-        zone = nextZone
-
-        if (ready[zone] && states[zone]) {
-          loadScheduledTrack(zone)
-        }
-        scheduleTrackBoundary()
-        pauseOtherVideos(zone, players, ready)
-      }
+      activateZone(nextZone)
 
       const wall = videoWall(nextZone)
 
@@ -256,18 +251,13 @@ export function createDjVideoUi(
       layers.tent.style.pointerEvents = zone === 'tent' ? pointerEvents : 'none'
     },
     play() {
-      playUnlocked = true
+      unlockAudio()
 
       if (!ready[zone]) {
         return false
       }
 
-      if (states[zone]) {
-        loadScheduledTrack(zone)
-      }
-      else {
-        playCurrentOrFallbackTrack(zone)
-      }
+      syncActiveZone()
       pauseOtherVideos(zone, players, ready)
 
       return true
@@ -290,22 +280,84 @@ export function createDjVideoUi(
     },
   }
 
+  function syncPlayerAudio(player: YouTubePlayer) {
+    // Keep streams muted behind the intro so autoplay satisfies browser policies before a user gesture.
+    if (audioUnlocked) {
+      player.unMute()
+    }
+    else {
+      player.mute()
+    }
+  }
+
+  function unlockAudio() {
+    if (audioUnlocked) {
+      return
+    }
+
+    audioUnlocked = true
+    for (const area of videoZones()) {
+      if (ready[area]) {
+        players[area]!.unMute()
+      }
+    }
+  }
+
+  function activateZone(nextZone: VideoZone) {
+    if (nextZone === zone) {
+      return
+    }
+
+    if (ready[zone]) {
+      players[zone]!.pauseVideo()
+    }
+
+    zone = nextZone
+    syncActiveZone()
+    scheduleTrackBoundary()
+    pauseOtherVideos(zone, players, ready)
+  }
+
+  function syncActiveZone() {
+    if (!ready[zone]) {
+      return
+    }
+
+    syncPlayerAudio(players[zone]!)
+    if (states[zone]) {
+      loadScheduledTrack(zone)
+    }
+    else {
+      playCurrentOrFallbackTrack(zone)
+    }
+  }
+
+  function syncFallbackTrack(area: VideoZone) {
+    syncPlayerAudio(players[area]!)
+    if (area === zone) {
+      playFallbackTrack(area)
+    }
+    else {
+      cueFallbackTrack(area)
+    }
+  }
+
   function loadScheduledTrack(area: VideoZone) {
     const state = currentScheduledState(area)!
     const player = players[area]!
     const active = area === zone
-    const shouldPlay = playUnlocked && active
     const loadedId = player.getVideoData()?.video_id
     const time = scheduledTrackTime(state)
 
+    syncPlayerAudio(player)
     if (loadedId === state.currentId) {
       const currentTime = player.getCurrentTime()
-      const shouldSeek = !shouldPlay || Math.abs(time - currentTime) > syncSeekTolerance
+      const shouldSeek = !active || Math.abs(time - currentTime) > syncSeekTolerance
 
       if (shouldSeek) {
         player.seekTo(time, true)
       }
-      if (shouldPlay) {
+      if (active) {
         player.playVideo()
       }
       else {
@@ -314,7 +366,7 @@ export function createDjVideoUi(
       return
     }
 
-    if (shouldPlay) {
+    if (active) {
       player.loadVideoById({ videoId: state.currentId, startSeconds: time })
       player.playVideo()
     }
@@ -414,8 +466,8 @@ export function createDjVideoUi(
       if (states[area]) {
         loadScheduledTrack(area)
       }
-      else if (!playUnlocked) {
-        cueFallbackTrack(area)
+      else {
+        syncFallbackTrack(area)
       }
       return
     }
@@ -426,8 +478,8 @@ export function createDjVideoUi(
     }
 
     discoveringPlaylists[area] = false
-    if (!states[area] && !playUnlocked) {
-      cueFallbackTrack(area)
+    if (!states[area]) {
+      syncFallbackTrack(area)
     }
     console.error(new Error(`Missing YouTube playlist ids for ${area}`))
   }

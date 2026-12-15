@@ -95,12 +95,14 @@ export type YouTubePlayer = {
   getPlaylistIndex(): number
   loadVideoById(options: { videoId: string; startSeconds: number }): void
   loadPlaylist(options: { index: number; list: string; listType: 'playlist'; startSeconds: number }): void
+  mute(): void
   nextVideo(): void
   pauseVideo(): void
   playVideo(): void
   seekTo(seconds: number, allowSeekAhead: boolean): void
   setLoop(loopPlaylists: boolean): void
   setShuffle(shufflePlaylist: boolean): void
+  unMute(): void
 }
 
 export type YouTubeConstructor = new(
